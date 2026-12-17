@@ -28,40 +28,39 @@ function cleanupURL() {
 }
 
 /**
- * Waits for above-the-fold images (with src, not data-src) to finish loading.
- * Always resolves, even if some images fail or take too long.
+ * Waits up to three seconds for the logo and first eager content image.
  */
 async function waitForAboveFoldImages() {
-	// Wait a frame for layout to render
-	await new Promise((resolve) => requestAnimationFrame(resolve))
-
 	// Only wait for truly critical images: logo + first content image
 	const critical = []
 	const logo = document.querySelector('.site-logo[src]')
 	if (logo) critical.push(logo)
 	const firstItem = document.querySelector('.item-image[src]')
 	if (firstItem && firstItem !== logo) critical.push(firstItem)
-	if (critical.length === 0) return
+	const pending = critical.filter((img) => !img.complete)
+	if (pending.length === 0) return
 
-	const loadPromises = critical.map((img) => {
-		return new Promise((resolve) => {
-			if (img.complete && img.naturalWidth !== 0) {
-				// Already loaded successfully
-				return resolve()
-			}
+	const listeners = new AbortController()
+	await new Promise((resolve) => {
+		let remaining = pending.length
+		const finish = () => {
+			clearTimeout(timeout)
+			listeners.abort()
+			resolve()
+		}
+		const timeout = setTimeout(finish, 3000)
 
+		for (const img of pending) {
 			const onDone = () => {
 				img.removeEventListener('load', onDone)
 				img.removeEventListener('error', onDone)
-				resolve()
+				remaining--
+				if (remaining === 0) finish()
 			}
-
-			img.addEventListener('load', onDone, { once: true })
-			img.addEventListener('error', onDone, { once: true })
-		})
+			img.addEventListener('load', onDone, { signal: listeners.signal })
+			img.addEventListener('error', onDone, { signal: listeners.signal })
+		}
 	})
-
-	await Promise.allSettled(loadPromises)
 }
 
 /**
@@ -171,7 +170,7 @@ async function initializeApp() {
 		// 	maybeShowCookieNotice(data.cookieNotice)
 		// }
 
-		// Wait only for truly critical images (no arbitrary timeouts)
+		// Give critical images up to three seconds before revealing the app
 		await waitForAboveFoldImages()
 
 		// Hide spinner, show app

@@ -146,8 +146,11 @@ function createItemElement(item, isAboveFold = false, sectionSlug = '') {
 		itemElement.setAttribute('data-section', sectionSlug)
 	}
 
-	// Add image if provided
-	if (item.image) {
+	// Media: Prefer video over image when both provided
+	if (item.videoUrl) {
+		const videoElement = createItemVideo(item.videoUrl, item.heading)
+		if (videoElement) itemElement.appendChild(videoElement)
+	} else if (item.image) {
 		const imageElement = createItemImage(item.image, item.heading, isAboveFold)
 		itemElement.appendChild(imageElement)
 	}
@@ -240,8 +243,15 @@ function createItemContent(item) {
 		contentElement.appendChild(steamButton)
 	}
 
-	// If no content provided, show placeholder
-	if (!item.heading && !item.text) {
+	// Add generic URL CTA if provided
+	if (item.url) {
+		const linkButton = createLinkButton(item.url)
+		contentElement.appendChild(linkButton)
+	}
+
+	// If no meaningful content provided, show placeholder (kept minimal)
+	const hasAnyContent = !!(item.heading || item.text || item.image || item.videoUrl || item.steamUrl || item.url)
+	if (!hasAnyContent) {
 		const placeholderElement = document.createElement('p')
 		placeholderElement.className = 'item-text placeholder'
 		placeholderElement.textContent = ''
@@ -301,6 +311,132 @@ function createSteamButton(steamUrl, gameName = '') {
 }
 
 // Steam fallback logic moved to steamUtils.js for reuse
+
+/**
+ * Create a responsive video embed container
+ * Supports YouTube (watch or youtu.be), Vimeo, and direct MP4/WEBM URLs
+ * @param {string} videoUrl
+ * @param {string} [title]
+ * @returns {HTMLElement|null}
+ */
+function createItemVideo(videoUrl, title = '') {
+	try {
+		const url = new URL(videoUrl, window.location.href)
+
+		const container = document.createElement('div')
+		container.className = 'video-container'
+
+		// YouTube
+		if (/^(www\.)?youtube\.com$/i.test(url.hostname) || /^(www\.)?youtu\.be$/i.test(url.hostname)) {
+			const videoId = extractYouTubeId(url)
+			if (!videoId) return null
+			const iframe = document.createElement('iframe')
+			iframe.width = '560'
+			iframe.height = '315'
+			iframe.loading = 'lazy'
+			iframe.allow =
+				'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+			iframe.referrerPolicy = 'strict-origin-when-cross-origin'
+			iframe.allowFullscreen = true
+			iframe.title = title ? `${title} — Trailer` : 'Video'
+			iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`
+			container.appendChild(iframe)
+			return container
+		}
+
+		// Vimeo
+		if (/^(www\.)?vimeo\.com$/i.test(url.hostname) || /^(player\.)?vimeo\.com$/i.test(url.hostname)) {
+			const vimeoId = extractVimeoId(url)
+			if (!vimeoId) return null
+			const iframe = document.createElement('iframe')
+			iframe.width = '640'
+			iframe.height = '360'
+			iframe.loading = 'lazy'
+			iframe.allow = 'autoplay; fullscreen; picture-in-picture; clipboard-write'
+			iframe.referrerPolicy = 'strict-origin-when-cross-origin'
+			iframe.allowFullscreen = true
+			iframe.title = title ? `${title} — Trailer` : 'Video'
+			iframe.src = `https://player.vimeo.com/video/${vimeoId}`
+			container.appendChild(iframe)
+			return container
+		}
+
+		// Direct video files
+		if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url.pathname)) {
+			const video = document.createElement('video')
+			video.controls = true
+			video.preload = 'none'
+			video.playsInline = true
+			video.src = url.href
+			video.setAttribute('aria-label', title ? `${title} — Video` : 'Video')
+			container.appendChild(video)
+			return container
+		}
+
+		// Unknown provider — link out instead
+		const fallback = document.createElement('a')
+		fallback.href = url.href
+		fallback.target = '_blank'
+		fallback.rel = 'noopener noreferrer'
+		fallback.className = 'cta-button'
+		fallback.textContent = 'Watch video'
+		container.appendChild(fallback)
+		return container
+	} catch {
+		return null
+	}
+}
+
+function extractYouTubeId(url) {
+	// Supports youtu.be/<id> and youtube.com/watch?v=<id> and /shorts/<id>
+	if (/^(www\.)?youtu\.be$/i.test(url.hostname)) {
+		return url.pathname.replace(/^\//, '') || null
+	}
+	if (/^(www\.)?youtube\.com$/i.test(url.hostname)) {
+		if (url.pathname.startsWith('/watch')) return url.searchParams.get('v')
+		if (url.pathname.startsWith('/shorts/')) return url.pathname.split('/')[2]
+		if (url.pathname.startsWith('/embed/')) return url.pathname.split('/')[2]
+	}
+	return null
+}
+
+function extractVimeoId(url) {
+	// Supports vimeo.com/<id> and player.vimeo.com/video/<id>
+	if (/^(www\.)?vimeo\.com$/i.test(url.hostname)) {
+		const parts = url.pathname.split('/').filter(Boolean)
+		return parts[0] && /^\d+$/.test(parts[0]) ? parts[0] : null
+	}
+	if (/^(player\.)?vimeo\.com$/i.test(url.hostname)) {
+		const parts = url.pathname.split('/').filter(Boolean)
+		const idx = parts.indexOf('video')
+		return idx >= 0 && parts[idx + 1] ? parts[idx + 1] : null
+	}
+	return null
+}
+
+/**
+ * Create a neutral CTA button for generic URLs
+ * @param {string} href
+ * @returns {HTMLAnchorElement}
+ */
+function createLinkButton(href) {
+	const a = document.createElement('a')
+	a.href = href
+	a.target = '_blank'
+	a.rel = 'noopener noreferrer'
+	a.className = 'cta-button'
+	const url = safeParseUrl(href)
+	a.textContent = url ? `Visit ${url.hostname.replace(/^www\./, '')}` : 'Visit link'
+	return a
+}
+
+function safeParseUrl(href) {
+	try {
+		return new URL(href, window.location.href)
+	} catch {
+		return null
+	}
+}
 
 /**
  * Adds click handler to item for future interactivity

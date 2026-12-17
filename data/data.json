@@ -95,6 +95,15 @@
 			"title": "Games",
 			"items": [
 				{
+					"heading": "Hollowbrook Deputy",
+					"text": [
+						"The next episode of Hollowbrook takes you to the other side of town on the same stormy night.",
+						"Step into the shoes of a newly arrived deputy as you investigate a story that ties directly into the apartments, where every lead brings you closer to something Hollowbrook would rather keep buried."
+					],
+					"image": "assets/games/hollowbrook_deputy.webp",
+					"steamUrl": "https://store.steampowered.com/app/4110730/Hollowbrook_Deputy/"
+				},
+				{
 					"heading": "Hollowbrook Apartments",
 					"text": [
 						"Hollowbrook is a stylized horror experience told through multiple episodes.",
@@ -102,6 +111,15 @@
 					],
 					"image": "assets/games/hollowbrook_apartments.webp",
 					"steamUrl": "https://store.steampowered.com/app/3983920/Hollowbrook__Apartments/"
+				}
+			]
+		},
+		{
+			"title": "Videos/Trailers",
+			"items": [
+				{
+					"heading": "Hollowbrook Apartments - Episode 1 Trailer",
+					"videoUrl": "https://www.youtube.com/watch?v=_E2yx8DaEH8"
 				}
 			]
 		},
